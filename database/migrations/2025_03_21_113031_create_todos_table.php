@@ -15,6 +15,8 @@ return new class extends Migration
         Schema::create('todos', function (Blueprint $table) {
             $table->id();
             $table->foreignIDFor(User::class)->constrained()->cascadeOnDelete();
+            $table->string('title');
+            $table->datetime('completed_at')->nullable();
             $table->timestamps();
         });
     }
