@@ -10,17 +10,40 @@ use App\Http\Responses\ApiResponse;
 
 class TodoController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $userId = auth()->id();
-        $cacheKey = "user_{$userId}_todos";
+        $search = $request->get('search');
+        $perPage = $request->get('per_page', 15);
+        
+        $cacheKey = "user_{$userId}_todos_" . md5($search) . "_{$perPage}_page_" . $request->get('page', 1);
 
-        $todos = Cache::remember($cacheKey, 3600, function () use ($userId) {
-            return Todo::where('user_id', $userId)->latest()->get();
+        $todos = Cache::remember($cacheKey, 3600, function () use ($userId, $search, $perPage) {
+            $query = Todo::where('user_id', $userId);
+            
+            if ($search) {
+                $query->where('title', 'like', '%' . $search . '%');
+            }
+            
+            return $query->latest()->paginate($perPage);
         });
 
         return ApiResponse::success(
-            TodoResource::collection($todos),
+            [
+                'data' => TodoResource::collection($todos->items()),
+                'current_page' => $todos->currentPage(),
+                'first_page_url' => $todos->url(1),
+                'from' => $todos->firstItem(),
+                'last_page' => $todos->lastPage(),
+                'last_page_url' => $todos->url($todos->lastPage()),
+                'links' => $todos->linkCollection()->toArray(),
+                'next_page_url' => $todos->nextPageUrl(),
+                'path' => $todos->path(),
+                'per_page' => $todos->perPage(),
+                'prev_page_url' => $todos->previousPageUrl(),
+                'to' => $todos->lastItem(),
+                'total' => $todos->total(),
+            ],
             'Todos retrieved successfully'
         );
     }
@@ -106,6 +129,11 @@ class TodoController extends Controller
 
     private function invalidateUserTodosCache($userId)
     {
-        Cache::forget("user_{$userId}_todos");
+        $cacheKeys = Cache::getStore()->getMemcached()->getAllKeys();
+        foreach ($cacheKeys as $key) {
+            if (strpos($key, "user_{$userId}_todos") !== false) {
+                Cache::forget($key);
+            }
+        }
     }
 }
