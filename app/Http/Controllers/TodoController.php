@@ -15,16 +15,16 @@ class TodoController extends Controller
         $userId = auth()->id();
         $search = $request->get('search');
         $perPage = $request->get('per_page', 15);
-        
+
         $cacheKey = "user_{$userId}_todos_" . md5($search) . "_{$perPage}_page_" . $request->get('page', 1);
 
         $todos = Cache::remember($cacheKey, 3600, function () use ($userId, $search, $perPage) {
             $query = Todo::where('user_id', $userId);
-            
+
             if ($search) {
                 $query->where('title', 'like', '%' . $search . '%');
             }
-            
+
             return $query->latest()->paginate($perPage);
         });
 
